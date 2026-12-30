@@ -1,91 +1,98 @@
-# Verity Evidence Extraction
+# Verity: Energy Evidence Extraction
 
-Verity is a focused MVP for turning electricity bills and fuel receipts into reviewable structured records. A user uploads a document, the server sends the document image to a Mistral vision model, and the user verifies or corrects the returned values before exporting JSON or CSV.
+A web app that helps sustainability reporting teams turn electricity bills and fuel receipts into structured records, checking each AI-extracted value against its source before exporting it.
 
-The product is deliberately narrow. It does not calculate emissions, create ESRS reports, certify compliance, or make autonomous reporting decisions.
+## Demo
 
-## What It Does
+<!-- TODO: add demo GIF -->
+<!-- TODO: add live demo link -->
+**TODO:** Add a demo GIF or short video showing a user uploading a sample bill, correcting an extracted field, verifying the record and exporting it.
 
-- Accepts one PDF, JPG, or PNG up to 10 MB.
-- Classifies document content as an electricity bill, fuel receipt, or unsupported document.
-- Extracts bounded fields with a value, source-evidence string, and extraction status.
-- Keeps missing values empty and marks uncertain values for human review.
-- Shows the original document beside editable results.
-- Requires critical fields to have values before a user can verify and export the record.
-- Exports the final reviewed values as JSON or CSV with source-document metadata.
+**Live demo:** TODO: add live link.
 
-## Supported Fields
+## Why it matters
 
-| Electricity bill | Fuel receipt or invoice |
+Sustainability teams collect energy and fuel data from bills and receipts that arrive as PDFs and images. Copying these values by hand is slow, and automated extraction still needs a way to show where each number came from. Verity keeps the original document, the extracted value and the supporting quote together so a reviewer can check the data before it is used in a report.
+
+This MVP prepares source data only. It does not calculate emissions, generate sustainability reports or certify compliance.
+
+## Features
+
+- **Document upload:** Accepts one PDF, JPG or PNG up to 10 MB. File type, data URL and size are checked on the server.
+- **Content-based classification:** A vision model classifies the document as an electricity bill, fuel receipt or unsupported document, based on its contents rather than its filename.
+- **Field-level evidence:** Each field returns a value, a supporting quote and a status of extracted, missing or uncertain. Empty values are marked missing instead of being filled in.
+- **Side-by-side review:** Displays the original document next to editable extracted fields.
+- **Verification before export:** Critical fields must have values before the user can verify a record. JSON and CSV exports become available only after verification, and they distinguish originally extracted values from human corrections.
+- **Cloud or local models:** Uses Mistral by default or a local Ollama vision model. Provider credentials stay on the server.
+- **Sample documents:** Includes fictional electricity bills and fuel receipts as PNG and PDF files.
+
+| Electricity bill | Fuel receipt |
 | --- | --- |
-| Provider name | Supplier name |
-| Invoice number and date | Receipt or invoice number |
-| Billing period | Transaction date |
-| Electricity consumption and unit | Fuel type, quantity, and unit |
+| Provider, invoice number and date | Supplier, receipt or invoice number, transaction date |
+| Billing period, electricity consumption and unit | Fuel type, quantity and unit |
 | Total amount and currency | Total amount and currency |
 
 ## Architecture
 
-```text
-Browser
-  -> upload and source preview
-  -> POST /api/document-extraction
-Next.js server
-  -> validate type, data URL, and 10 MB limit
-  -> Mistral Chat Completions vision request
-  -> normalize a bounded extraction record
-Browser
-  -> review, edit, verify
-  -> export JSON or CSV
+```mermaid
+flowchart TD
+    U["Browser: /evidence/extract"] -->|"POST /api/document-extraction"| API["Next.js API route"]
+    API --> X["src/lib/document-extraction.ts"]
+    X --> V["Validate file type, data URL and size"]
+    V -->|"PDF"| PDF["Render first page with macOS sips"]
+    V -->|"JPG or PNG"| P{"EXTRACTOR_PROVIDER"}
+    PDF --> P
+    P -->|"mistral, default"| M["Mistral vision API"]
+    P -->|"ollama"| O["Ollama vision model"]
+    M --> N["Normalize fields, evidence and statuses"]
+    O --> N
+    N --> R["Browser: review and edit fields"]
+    R --> H["User verifies record"]
+    H --> E["Download JSON or CSV"]
 ```
 
-`MISTRAL_API_KEY` is read only by the server-side route. It is never exposed in browser source, JSON responses, GitHub Pages, or committed environment files.
+## Tech stack
 
-## Run Locally
+| Component | Technology |
+| --- | --- |
+| Application | Next.js 15 App Router, React 19, TypeScript |
+| Extraction | Mistral Chat Completions API or Ollama |
+| Validation and export | Browser and server TypeScript, JSON, CSV |
+| Development checks | ESLint, TypeScript compiler |
+| Static landing page | GitHub Actions and GitHub Pages |
 
-Prerequisites:
+## Quickstart
 
-- Node.js 20 or later
-- A [Mistral API key](https://console.mistral.ai/)
+Requires Node.js 20 or later and a [Mistral API key](https://console.mistral.ai/), or Ollama for local extraction. Image uploads work without additional tools; PDF uploads require macOS because the server uses `sips` to render them.
 
 ```bash
 git clone https://github.com/Durvankur4/esg-software-for-sustainablility-reporting.git
 cd esg-software-for-sustainablility-reporting
+npm ci
 cp .env.example .env
-npm install
+```
+
+Add your `MISTRAL_API_KEY` to `.env`, then start the app:
+
+```bash
 npm run dev
 ```
 
-Set these values in `.env` before starting the app:
+Open [http://localhost:3000/evidence/extract](http://localhost:3000/evidence/extract). Download one of the fictional samples from that page, upload it, extract the fields, review them, and verify the record to export it.
 
-```bash
-EXTRACTOR_PROVIDER=mistral
-MISTRAL_API_KEY=your_key_here
-MISTRAL_MODEL=mistral-small-latest
-```
+### Environment variables
 
-Open `http://localhost:3000/evidence/extract`.
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `EXTRACTOR_PROVIDER` | `mistral` | `mistral` or `ollama` |
+| `MISTRAL_API_KEY` | None | Required when using Mistral; server-side only |
+| `MISTRAL_MODEL` | `mistral-small-latest` | Mistral vision model |
+| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Ollama server address |
+| `OLLAMA_MODEL` | `gemma4:12b` | Ollama vision model |
 
-Mistral documents image analysis through its Chat Completions API; this implementation sends images as base64 image URLs and requests a JSON response. See the [Mistral vision documentation](https://docs.mistral.ai/capabilities/vision/).
+To run locally with Ollama, install Ollama, run `ollama pull gemma4:12b`, and set `EXTRACTOR_PROVIDER=ollama` in `.env`.
 
-## Demo
-
-Use the fictional documents in `public/demo-samples/`:
-
-1. Open the AI Extraction screen.
-2. Upload `synthetic-electricity-bill.png` or `synthetic-fuel-receipt.png`; the filename can be changed because classification is based on document content.
-3. Select **Extract information**.
-4. Review the returned fields and open each field's source evidence.
-5. Correct values or complete missing critical values.
-6. Select **Verify record**, then download JSON or CSV.
-
-The bundled documents contain fictional companies, identifiers, and amounts. They are real image inputs to the configured model, not precomputed extraction responses.
-
-## PDF Behavior
-
-For the Mistral and Ollama vision paths, PDFs are rendered to a first-page PNG with macOS `sips` before analysis. This keeps the MVP small but means Linux-based deployments need an equivalent PDF renderer or should accept image inputs only until one is added. Multi-page document support is out of scope.
-
-## Verification
+### Checks
 
 ```bash
 npm run lint
@@ -93,25 +100,50 @@ npm run typecheck
 npm run build
 ```
 
-## Deploy To Vercel
+### Deployment
 
-1. Import the GitHub repository in Vercel.
-2. Use the default Next.js build settings: `npm run build`.
-3. Add the three Mistral variables above in **Settings → Environment Variables** for Production and Preview as appropriate.
-4. Redeploy, then open `/evidence/extract`.
-5. Test a synthetic sample before uploading any sensitive document.
+Deploy to a host that runs a Next.js server, such as Vercel, and set the environment variables there. Do not expose `MISTRAL_API_KEY` through a `NEXT_PUBLIC_` variable. Because PDF rendering currently depends on macOS, use PNG or JPG uploads on Linux hosts. Add authentication and rate limiting before making the app publicly available.
 
-Do not set `MISTRAL_API_KEY` as a `NEXT_PUBLIC_*` variable. It must remain server-only.
+The GitHub Actions workflow deploys only the static landing page in `pages/`. It cannot run document extraction.
 
-## GitHub Pages
+## Results / benchmarks
 
-The `pages/` directory is a static landing page only. GitHub Pages cannot host this API route or keep an API key secret, so it cannot run live document extraction. Use Vercel or another server-capable Next.js host for the working application.
+<!-- TODO: add measured results -->
+No extraction benchmark results are recorded on the default branch. The included documents are samples for trying the app.
 
-## Known Limits
+| Measurement | Value |
+| --- | --- |
+| Document classification accuracy on N labeled electricity bills, fuel receipts and unsupported documents | TODO |
+| Exact-match accuracy per extracted field | TODO |
+| Supporting quotes that actually appear in the source document | TODO |
+| Fields corrected by a human reviewer per document | TODO |
+| Median and p95 extraction latency per document | TODO |
+| Cost per document with Mistral | TODO |
 
-- This is a demonstration MVP, not a production document-processing platform.
-- Extraction quality has not been measured against a permissioned held-out corpus.
-- Document content is sent to the configured Mistral API when extraction starts; establish appropriate privacy, retention, and legal controls before using real client documents.
-- There is no authentication, persistent storage, rate limiting, malware scanning, background jobs, or durable audit trail.
-- Human verification is a browser-session action; exports are local downloads and are not persisted.
-- Mistral account access, model availability, pricing, and limits are managed by Mistral and may change.
+## Project structure
+
+```text
+esg-software-for-sustainablility-reporting/
+├── app/
+│   ├── page.tsx                       # Home page
+│   ├── evidence/extract/page.tsx      # Extraction page
+│   └── api/document-extraction/route.ts
+├── src/
+│   ├── components/                    # App layout, navigation and review UI
+│   └── lib/document-extraction.ts     # Validation, model calls and normalization
+├── public/demo-samples/               # Fictional bills and receipts
+├── pages/index.html                   # Static GitHub Pages landing page
+├── .github/workflows/pages.yml
+├── package.json
+└── .env.example
+```
+
+## Roadmap
+
+1. Replace the macOS-only PDF renderer with a cross-platform renderer and add multi-page document support.
+2. Add a labeled evaluation set and automated tests for extraction, normalization and export.
+3. Add authentication, rate limiting and persistent storage with a review history, then use verified records to estimate emissions.
+
+## Author
+
+[Durvankur Chavan](https://github.com/Durvankur4)
