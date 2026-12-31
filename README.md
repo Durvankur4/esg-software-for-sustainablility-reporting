@@ -2,13 +2,7 @@
 
 A web app that helps sustainability reporting teams turn electricity bills and fuel receipts into structured records, checking each AI-extracted value against its source before exporting it.
 
-## Demo
-
-<!-- TODO: add demo GIF -->
-<!-- TODO: add live demo link -->
-**TODO:** Add a demo GIF or short video showing a user uploading a sample bill, correcting an extracted field, verifying the record and exporting it.
-
-**Live demo:** TODO: add live link.
+Live demo: [esg-software-for-sustainablility-re.vercel.app](https://esg-software-for-sustainablility-re.vercel.app)
 
 ## Why it matters
 
@@ -108,17 +102,7 @@ The GitHub Actions workflow deploys only the static landing page in `pages/`. It
 
 ## Results / benchmarks
 
-<!-- TODO: add measured results -->
-No extraction benchmark results are recorded on the default branch. The included documents are samples for trying the app.
-
-| Measurement | Value |
-| --- | --- |
-| Document classification accuracy on N labeled electricity bills, fuel receipts and unsupported documents | TODO |
-| Exact-match accuracy per extracted field | TODO |
-| Supporting quotes that actually appear in the source document | TODO |
-| Fields corrected by a human reviewer per document | TODO |
-| Median and p95 extraction latency per document | TODO |
-| Cost per document with Mistral | TODO |
+No extraction benchmark results are recorded on the default branch. The included documents are samples for trying the app. Classification accuracy, field accuracy, quote fidelity, latency, and cost have not been measured yet.
 
 ## Project structure
 
